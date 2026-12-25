@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Clock, Search, X } from 'lucide-react'
-import { GRUPOS, categoria } from './constantes.js'
+import { GRUPOS, ICONES, categoria } from './constantes.js'
 import { calcular, conta, doRegistro, formatar } from './calculos.js'
 import { useDados } from './dados.js'
 
@@ -136,6 +136,17 @@ function CampoEtiquetas({ id, valor, mudar, sugestoes }) {
   )
 }
 
+function CampoCategorias({ id, valor, mudar }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <>
+      <div className="chips">{valor.map(c => <button key={c} type="button" onClick={() => mudar(valor.filter(x => x !== c))}>{categoria(c).nome} <X aria-label="remover" /></button>)}</div>
+      <button id={id} type="button" className="escolha" onClick={() => setAberto(true)}>{valor.length ? 'Adicionar outra' : 'Todas as categorias'}</button>
+      {aberto && <SeletorCategoria fechar={() => setAberto(false)} receita={false} escolher={c => { if (!valor.includes(c)) mudar([...valor, c]); setAberto(false) }} />}
+    </>
+  )
+}
+
 function CampoCategoria({ id, valor, mudar, receita }) {
   const [aberto, setAberto] = useState(false)
   const { nome, Icone, cor } = valor ? categoria(valor) : { nome: 'Escolher' }
@@ -157,6 +168,14 @@ function Campo({ campo, id, v, set }) {
     case 'lista': return <select {...comum}>{campo.opcoes.map(([o, r]) => <option key={o} value={o}>{r}</option>)}</select>
     case 'segmentos': return <Segmentos opcoes={campo.opcoes} valor={valor} mudar={mudar} />
     case 'categoria': return <CampoCategoria id={id} valor={valor} mudar={mudar} receita={campo.receita} />
+    case 'categorias': return <CampoCategorias id={id} valor={valor} mudar={mudar} />
+    case 'multi': return (
+      <div className="chips">{campo.opcoes.map(([o, r]) => <button key={o} type="button" aria-pressed={valor.includes(o)} onClick={() => mudar(valor.includes(o) ? valor.filter(x => x !== o) : [...valor, o])}>{valor.includes(o) && '✓ '}{r}</button>)}</div>
+    )
+    case 'chave': return <input id={id} type="checkbox" className="chave" checked={!!valor} onChange={e => mudar(e.target.checked)} />
+    case 'icone': return (
+      <div className="cores">{Object.entries(ICONES).map(([o, Icone]) => <button key={o} type="button" className="icone-opcao" aria-label={o} aria-pressed={o === valor} onClick={() => mudar(o)}><Icone aria-hidden /></button>)}</div>
+    )
     case 'etiquetas': return <CampoEtiquetas id={id} valor={valor ?? []} mudar={mudar} sugestoes={campo.sugestoes} />
     case 'cor': return (
       <div className="cores">{campo.opcoes.map((c, i) => <button key={c} type="button" style={{ background: c }} aria-label={`Cor ${i + 1}`} aria-pressed={c === valor} onClick={() => mudar(c)}>{c === valor && '✓'}</button>)}</div>
@@ -201,9 +220,16 @@ export function Formulario({ campos, inicial, aoSalvar, botao = 'Salvar', antes,
   )
 }
 
+export const Barra = ({ pct, classe = '', texto }) => (
+  <div className={'progresso ' + classe}>
+    <progress max="100" value={Math.min(pct, 100)} aria-label={texto} />
+    <small>{texto}</small>
+  </div>
+)
+
 export const dataPorExtenso = s => s.split('-').reverse().join('/')
 
-export function ListaRegistros({ contaId }) {
+export function ListaRegistros({ contaId, ids }) {
   const e = useDados()
   const [busca, setBusca] = useState('')
   const [quantos, setQuantos] = useState(100)
@@ -215,10 +241,11 @@ export function ListaRegistros({ contaId }) {
     if (r.tipo === 'transferencia' && !contaId) return [texto, '']
     return entrou ? ['+ ' + texto, 'receita'] : ['− ' + texto, 'despesa']
   }
-  const achados = e.registros.filter(r => (!contaId || doRegistro(r, contaId)) && semAcento(
+  const daqui = e.registros.filter(r => (!contaId || doRegistro(r, contaId)) && (!ids || ids.has(r.id)))
+  const achados = daqui.filter(r => semAcento(
     [r.nota, r.beneficiario, categoria(r.categoria).nome, nomeConta(r.contaId), nomeConta(r.contaDestinoId), ...(r.etiquetas ?? []), textoValor(r.valor)].join(' '),
   ).includes(semAcento(busca))).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora))
-  if (!e.registros.some(r => !contaId || doRegistro(r, contaId))) return <Vazio frase="Nenhum registro ainda." botao="Novo registro" aoTocar={() => ir('novo')} />
+  if (!daqui.length) return <Vazio frase="Nenhum registro ainda." botao="Novo registro" aoTocar={() => ir('novo')} />
   let dia
   return (
     <>

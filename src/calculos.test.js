@@ -112,3 +112,14 @@ test('confirmar cria o registro e avança a data; dia 31 em fevereiro', () => {
   c.confirmarPlanejado(x, 'm', 'r2', '2027-03-31', '10:00')
   assert.equal(x.planejados.length, 0)
 })
+test('total dos orçamentos, porcentagem e metas', () => {
+  const s = c.situacaoOrcamento(e, orc, 0, REF)
+  assert.deepEqual(c.totalOrcamentos([s, s]), { limite: 160000, gasto: 10000, restante: 150000 })
+  assert.equal(c.porcento(5000, 80000), 6)
+  assert.equal(c.porcento(1, 0), 0)
+  assert.equal(c.registrosOrcamento(e, orc, 0, REF).length, 1)
+  const x = { metas: [{ id: 'm', guardado: 100 }] }
+  c.guardarNaMeta(x, 'm', 50)
+  c.guardarNaMeta(x, 'm', -500)
+  assert.equal(x.metas[0].guardado, 0)
+})

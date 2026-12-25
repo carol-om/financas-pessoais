@@ -1,4 +1,4 @@
-import { Utensils, ShoppingBag, House, Bus, Car, Heart, Laptop, Landmark, TrendingUp, Shapes, Star, CircleHelp, HandCoins, Gift, ArrowRightLeft } from 'lucide-react'
+import { Utensils, ShoppingBag, House, Bus, Car, Heart, Laptop, Landmark, TrendingUp, Shapes, Star, CircleHelp, HandCoins, Gift, ArrowRightLeft, Target, Plane, GraduationCap, PiggyBank } from 'lucide-react'
 
 // [id, nome, natureza, ícone, cor, [[sub, nome, natureza]]]  O obrigatório, N necessário, D desejo
 export const GRUPOS = [
@@ -30,3 +30,4 @@ export const MOEDAS = [['BRL', 'Real', 'real'], ['USD', 'Dólar', 'dólar'], ['E
 export const PAGAMENTOS = [['dinheiro', 'Dinheiro'], ['debito', 'Débito'], ['credito', 'Crédito'], ['pix', 'Pix'], ['boleto', 'Boleto'], ['transferencia', 'Transferência']]
 export const GARANTIAS = [['', 'Nenhuma'], ['3', '3 meses'], ['6', '6 meses'], ['12', '1 ano'], ['24', '2 anos'], ['outra', 'Outra data']]
 export const CORES = ['#0F5C63', '#1F5FAD', '#4B4FA6', '#A0276B', '#BF3B2B', '#B4530A', '#1B7F50', '#5B6875']
+export const ICONES = { alvo: Target, cofre: PiggyBank, casa: House, carro: Car, viagem: Plane, presente: Gift, estudo: GraduationCap, saude: Heart, computador: Laptop, estrela: Star }

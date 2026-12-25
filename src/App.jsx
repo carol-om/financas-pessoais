@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck } from 'lucide-react'
 import { Aviso, Tela, voltar } from './ui.jsx'
 import { useDados } from './dados.js'
-import { vencidos } from './calculos.js'
+import { situacaoOrcamento, vencidos } from './calculos.js'
 import Inicio from './telas/Inicio.jsx'
 import Estatisticas from './telas/Estatisticas.jsx'
 import Registro from './telas/Registro.jsx'
@@ -30,7 +30,12 @@ function Mais() {
   const e = useDados()
   const { registros } = e
   const aPagar = vencidos(e).filter(p => p.tipo !== 'receita').length
-  const situacao = { registro: registros.length === 1 ? '1 registro' : `${registros.length} registros`, planejados: aPagar ? `${aPagar} para pagar` : 'Nada vencendo' }
+  const status = e.orcamentos.map(o => situacaoOrcamento(e, o).status)
+  const quantos = s => status.filter(x => x === s).length
+  const orcamentos = quantos('excedido') ? `${quantos('excedido')} ${quantos('excedido') === 1 ? 'excedido' : 'excedidos'}`
+    : quantos('tendendo') ? `${quantos('tendendo')} tendendo a exceder` : status.length ? 'Tudo dentro' : ''
+  const metas = e.metas.length === 1 ? '1 meta' : e.metas.length ? `${e.metas.length} metas` : ''
+  const situacao = { orcamentos, metas, registro: registros.length === 1 ? '1 registro' : `${registros.length} registros`, planejados: aPagar ? `${aPagar} para pagar` : 'Nada vencendo' }
   return (
     <Tela titulo="Mais">
       <div className="grade">
@@ -54,7 +59,7 @@ const ouvirRota = f => (addEventListener('hashchange', f), () => removeEventList
 const useRota = () => useSyncExternalStore(ouvirRota, () => location.hash.replace(/^#\/?/, ''))
 
 export default function App() {
-  const [nome, id] = useRota().split('/')
+  const [nome, id, extra] = useRota().split('/')
   const Atual = TELAS[nome] ?? Inicio
   const formulario = nome === 'novo' || (nome === 'registro' && id) // sem a barra, sobra espaço para o teclado
   useEffect(() => { scrollTo(0, 0) }, [nome, id])
@@ -80,7 +85,7 @@ export default function App() {
 
   return (
     <>
-      <Atual key={nome + '/' + id} id={id} />
+      <Atual key={nome + '/' + id} id={id} extra={extra} />
       <Aviso />
       {!formulario && <nav className="barra-inferior">
         {aba('', 'Início', House)}

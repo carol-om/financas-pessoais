@@ -100,11 +100,14 @@ export function periodoOrcamento(o, desloc = 0, ref = hoje()) {
 }
 // categoria 'comida' cobre também 'comida/mercado'. Lista vazia = todas.
 const casa = (lista, valor) => !lista.length || lista.some(x => valor === x || valor?.startsWith(x + '/'))
+const serveAo = o => x => x.tipo === 'despesa' && casa(o.categorias, x.categoria) && casa(o.contas, x.contaId) &&
+  (!o.etiquetas.length || o.etiquetas.some(t => x.etiquetas?.includes(t)))
+export const registrosOrcamento = (e, o, desloc = 0, ref = hoje()) =>
+  registrosEm(e, periodoOrcamento(o, desloc, ref)).filter(serveAo(o))
 export function situacaoOrcamento(e, o, desloc = 0, ref = hoje()) {
   const per = periodoOrcamento(o, desloc, ref), limite = emBRL(e, o.valor, o.moeda)
-  const serve = x => x.tipo === 'despesa' && casa(o.categorias, x.categoria) && casa(o.contas, x.contaId) &&
-    (!o.etiquetas.length || o.etiquetas.some(t => x.etiquetas?.includes(t)))
-  const gasto = somar(e, registrosEm(e, per).filter(serve), 'despesa')
+  const serve = serveAo(o)
+  const gasto = somar(e, registrosOrcamento(e, o, desloc, ref), 'despesa')
   const aVencer = e.planejados.filter(serve).reduce((s, p) => s + ocorrencias(p, per.inicio, per.fim, ref).length * valorPlanejado(e, p), 0)
   const previsto = gasto + aVencer
   return { ...per, limite, gasto, previsto, restante: limite - gasto, status: gasto > limite ? 'excedido' : previsto > limite ? 'tendendo' : 'dentro' }
@@ -171,3 +174,14 @@ export function confirmarPlanejado(e, id, registroId, data, hora) {
   avancar(e, id)
 }
 export const vencidos = (e, ref = hoje()) => e.planejados.filter(p => p.proxima <= ref)
+
+export const porcento = (parte, todo) => todo > 0 ? Math.round(parte / todo * 100) : 0
+export function totalOrcamentos(situacoes) {
+  const soma = campo => situacoes.reduce((s, x) => s + x[campo], 0)
+  return { limite: soma('limite'), gasto: soma('gasto'), restante: soma('restante') }
+}
+// guardar (valor positivo) ou retirar (negativo); a meta não mexe nas contas
+export const guardarNaMeta = (e, id, valor) => {
+  const m = e.metas.find(x => x.id === id)
+  m.guardado = Math.max(0, m.guardado + valor)
+}
