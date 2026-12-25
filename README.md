@@ -16,6 +16,23 @@
 
 O **Finanças** foi criado para registrar gastos em poucos toques e responder, com números confiáveis, para onde o dinheiro está indo. Os dados ficam no aparelho: não há login, servidor nem envio de informações.
 
+## Telas
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/inicio.png" alt="Tela Início" width="250"><br>Início</td>
+    <td align="center"><img src="docs/novo.png" alt="Tela Novo registro" width="250"><br>Novo registro</td>
+    <td align="center"><img src="docs/estatisticas.png" alt="Tela Estatísticas" width="250"><br>Estatísticas</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/contas.png" alt="Tela Contas" width="250"><br>Contas</td>
+    <td align="center"><img src="docs/orcamentos.png" alt="Tela Orçamentos" width="250"><br>Orçamentos</td>
+    <td align="center"><img src="docs/metas.png" alt="Tela Metas" width="250"><br>Metas</td>
+  </tr>
+</table>
+
+<sub>Imagens com dados fictícios.</sub>
+
 ## Funcionalidades
 
 | Módulo | O que faz |
