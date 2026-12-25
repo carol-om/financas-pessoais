@@ -1,0 +1,49 @@
+name: Gerar APK
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: apk
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Testar e montar
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Criar projeto Android e ícones
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#024C28' --splashBackgroundColor '#024C28' --splashBackgroundColorDark '#024C28'
+
+      - name: Gerar e assinar
+        env:
+          CHAVE_BASE64: ${{ secrets.CHAVE_BASE64 }}
+          CHAVE_SENHA: ${{ secrets.CHAVE_SENHA }}
+        run: |
+          if [ -z "$CHAVE_BASE64" ] || [ -z "$CHAVE_SENHA" ]; then
+            echo "::error::Faltam os segredos CHAVE_BASE64 e CHAVE_SENHA"; exit 1
+          fi
+          echo "$CHAVE_BASE64" | base64 -d > "$RUNNER_TEMP/chave.p12"
+          export PATH="$PATH:$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          npx cap build android --androidreleasetype APK --signing-type apksigner \
+            --keystorepath "$RUNNER_TEMP/chave.p12" --keystorepass "$CHAVE_SENHA" --keystorealias financas
+          mv android/app/build/outputs/apk/release/app-release-signed.apk financas-pessoais.apk
+
+      - name: Publicar em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" financas-pessoais.apk --title "Versão ${{ github.run_number }}" --notes "Baixe o arquivo financas-pessoais.apk e abra no celular para instalar."

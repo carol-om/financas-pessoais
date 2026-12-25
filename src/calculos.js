@@ -1,0 +1,125 @@
+// Dinheiro: sempre em centavos (inteiro). Datas: sempre texto 'AAAA-MM-DD'.
+
+// ---------- datas ----------
+const p2 = n => String(n).padStart(2, '0')
+const paraData = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d, 12) }
+const paraTexto = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+export const hoje = () => paraTexto(new Date())
+export const agora = () => { const d = new Date(); return `${p2(d.getHours())}:${p2(d.getMinutes())}` }
+export const somarDias = (s, n) => { const d = paraData(s); d.setDate(d.getDate() + n); return paraTexto(d) }
+export const diasEntre = (a, b) => Math.round((paraData(b) - paraData(a)) / 864e5)
+// diaBase mantém o vencimento original: 31/jan -> 28/fev -> 31/mar
+export function somarMeses(s, n, diaBase = Number(s.slice(8))) {
+  const [a, m] = s.split('-').map(Number)
+  const ultimo = new Date(a, m - 1 + n + 1, 0, 12)
+  return paraTexto(new Date(ultimo.getFullYear(), ultimo.getMonth(), Math.min(diaBase, ultimo.getDate()), 12))
+}
+
+// ---------- dinheiro ----------
+export const formatar = (centavos, moeda = 'BRL') =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).format(centavos / 100)
+export const emBRL = (e, centavos, moeda) => Math.round(centavos * (moeda === 'BRL' ? 1 : e.cambio[moeda]))
+// Calculadora: '10+5,50×2' -> 2100 centavos. × e ÷ antes de + e -. Nunca usar eval.
+export function calcular(texto) {
+  const t = texto.replace(/,/g, '.').match(/\d+\.?\d*|[+\-×÷]/g) || []
+  while (t.length && /^[+\-×÷]$/.test(t.at(-1))) t.pop()
+  const termos = []
+  let sinal = 1
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '+' || t[i] === '-') { sinal = t[i] === '-' ? -1 : 1; continue }
+    if (t[i] === '×') termos[termos.length - 1] *= Number(t[++i])
+    else if (t[i] === '÷') termos[termos.length - 1] /= Number(t[++i])
+    else { termos.push(sinal * Number(t[i])); sinal = 1 }
+  }
+  const total = Math.round(termos.reduce((s, v) => s + v, 0) * 100)
+  return Number.isFinite(total) ? total : 0
+}
+
+// ---------- contas e saldo ----------
+export const conta = (e, id) => e.contas.find(c => c.id === id)
+export function saldoConta(e, id, ate = '9999-12-31') {
+  return e.registros.filter(r => r.data <= ate).reduce((s, r) => {
+    if (r.contaId === id) s += r.tipo === 'receita' ? r.valor : -r.valor
+    if (r.tipo === 'transferencia' && r.contaDestinoId === id) s += r.valorDestino ?? r.valor
+    return s
+  }, conta(e, id).saldoInicial)
+}
+export const saldoTotal = (e, ate) =>
+  e.contas.reduce((s, c) => s + emBRL(e, saldoConta(e, c.id, ate), c.moeda), 0)
+
+// ---------- estatísticas ----------
+// Transferências e movimentos de dívida mexem no saldo, mas não são receita nem despesa.
+export const contaComoGasto = r => r.tipo !== 'transferencia' && !r.dividaId
+export const valorRegistro = (e, r) => emBRL(e, r.valor, conta(e, r.contaId).moeda)
+export const registrosEm = (e, { inicio, fim }) =>
+  e.registros.filter(r => contaComoGasto(r) && r.data >= inicio && r.data <= fim)
+export const somar = (e, registros, tipo) =>
+  registros.filter(r => r.tipo === tipo).reduce((s, r) => s + valorRegistro(e, r), 0)
+
+// Períodos: 7D, 30D, 12S, 6M, 1A. Inclui o dia de hoje (30D = 31 dias).
+const recuar = { '7D': s => somarDias(s, -7), '30D': s => somarDias(s, -30), '12S': s => somarDias(s, -84), '6M': s => somarMeses(s, -6), '1A': s => somarMeses(s, -12) }
+export function periodo(chave, ref = hoje()) {
+  const inicio = recuar[chave](ref), dias = diasEntre(inicio, ref) + 1
+  return {
+    inicio, fim: ref, dias,
+    anterior: { inicio: somarDias(inicio, -dias), fim: somarDias(inicio, -1) },
+    anoPassado: { inicio: somarMeses(inicio, -12), fim: somarMeses(ref, -12) },
+    proximo: { inicio: ref, fim: somarDias(ref, dias - 1) },
+  }
+}
+// null aparece na tela como "—"
+export const variacao = (atual, antes) => antes ? Math.round((atual - antes) / Math.abs(antes) * 100) : null
+
+// ---------- pagamentos planejados ----------
+const passo = (p, data) => p.unidade === 'dia' ? somarDias(data, p.intervalo)
+  : p.unidade === 'semana' ? somarDias(data, 7 * p.intervalo)
+  : somarMeses(data, p.intervalo * (p.unidade === 'ano' ? 12 : 1), p.diaBase)
+export const proximaData = p => p.unidade ? passo(p, p.proxima) : null // null: era único, pode sair da lista
+// Vencidos e não confirmados contam a partir de "hoje": continuam pendentes.
+export function ocorrencias(p, inicio, fim, ref = hoje()) {
+  const datas = []
+  for (let d = p.proxima; d && d <= fim; d = p.unidade ? passo(p, d) : null) {
+    const efetiva = d < ref ? ref : d
+    if (efetiva >= inicio && efetiva <= fim) datas.push(d)
+  }
+  return datas
+}
+export const valorPlanejado = (e, p) => emBRL(e, p.valor, conta(e, p.contaId).moeda)
+
+// ---------- orçamentos ----------
+export function periodoOrcamento(o, desloc = 0, ref = hoje()) {
+  if (o.periodo === 'unica') return { inicio: o.inicio, fim: o.fim }
+  if (o.periodo === 'semanal') {
+    const inicio = somarDias(ref, -((paraData(ref).getDay() + 6) % 7) + 7 * desloc) // segunda-feira
+    return { inicio, fim: somarDias(inicio, 6) }
+  }
+  const meses = o.periodo === 'anual' ? 12 : 1
+  const inicio = somarMeses(o.periodo === 'anual' ? ref.slice(0, 4) + '-01-01' : ref.slice(0, 7) + '-01', meses * desloc)
+  return { inicio, fim: somarDias(somarMeses(inicio, meses), -1) }
+}
+// categoria 'comida' cobre também 'comida/mercado'. Lista vazia = todas.
+const casa = (lista, valor) => !lista.length || lista.some(x => valor === x || valor?.startsWith(x + '/'))
+export function situacaoOrcamento(e, o, desloc = 0, ref = hoje()) {
+  const per = periodoOrcamento(o, desloc, ref), limite = emBRL(e, o.valor, o.moeda)
+  const serve = x => x.tipo === 'despesa' && casa(o.categorias, x.categoria) && casa(o.contas, x.contaId) &&
+    (!o.etiquetas.length || o.etiquetas.some(t => x.etiquetas?.includes(t)))
+  const gasto = somar(e, registrosEm(e, per).filter(serve), 'despesa')
+  const aVencer = e.planejados.filter(serve).reduce((s, p) => s + ocorrencias(p, per.inicio, per.fim, ref).length * valorPlanejado(e, p), 0)
+  const previsto = gasto + aVencer
+  return { ...per, limite, gasto, previsto, restante: limite - gasto, status: gasto > limite ? 'excedido' : previsto > limite ? 'tendendo' : 'dentro' }
+}
+
+// ---------- previsão de saldo ----------
+// Gasto/receita esperados = o que aconteceu no período anterior sem vir de pagamento planejado.
+export function previsaoSaldo(e, chave, ref = hoje()) {
+  const per = periodo(chave, ref), inicial = saldoTotal(e, ref)
+  const planejados = e.planejados.filter(p => p.tipo !== 'transferencia').reduce((s, p) =>
+    s + ocorrencias(p, per.proximo.inicio, per.proximo.fim, ref).length * valorPlanejado(e, p) * (p.tipo === 'receita' ? 1 : -1), 0)
+  const base = registrosEm(e, per).filter(r => !r.planejadoId)
+  const gasto = -somar(e, base, 'despesa'), receita = somar(e, base, 'receita')
+  return { inicial, planejados, gasto, receita, final: inicial + planejados + gasto + receita }
+}
+
+// ---------- dívidas ----------
+export const restanteDivida = (e, d) => d.valor -
+  e.registros.filter(r => r.dividaId === d.id && r.dividaPapel === 'pagamento').reduce((s, r) => s + valorRegistro(e, r), 0)

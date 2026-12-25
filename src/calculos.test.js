@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as c from './calculos.js'
+
+const REF = '2026-12-25'
+const e = {
+  cambio: { USD: 5 },
+  contas: [
+    { id: 'din', moeda: 'BRL', tipo: 'dinheiro', saldoInicial: 0 },
+    { id: 'a', moeda: 'BRL', tipo: 'corrente', saldoInicial: 40000 },
+    { id: 'b', moeda: 'BRL', tipo: 'corrente', saldoInicial: 60000 },
+  ],
+  registros: [
+    { id: '1', tipo: 'receita', valor: 80000, contaId: 'din', categoria: 'receita', data: REF },
+    { id: '2', tipo: 'despesa', valor: 5000, contaId: 'din', categoria: 'comida/mercado', data: REF },
+  ],
+  planejados: [{ id: 'p', tipo: 'despesa', valor: 2900, contaId: 'a', categoria: 'comunicacao/apps', proxima: REF, intervalo: 1, unidade: 'mes', diaBase: 25 }],
+}
+const orc = { periodo: 'mensal', valor: 80000, moeda: 'BRL', categorias: [], contas: [], etiquetas: [] }
+
+test('datas', () => {
+  assert.equal(c.somarDias('2026-12-31', 1), '2027-01-01')
+  assert.equal(c.somarMeses('2027-01-31', 1), '2027-02-28')
+  assert.equal(c.somarMeses('2027-02-28', 1, 31), '2027-03-31')
+  assert.equal(c.somarMeses('2026-12-25', -12), '2025-12-25')
+})
+test('calculadora', () => {
+  assert.equal(c.calcular('10+5,50×2'), 2100)
+  assert.equal(c.calcular('100÷4-5'), 2000)
+  assert.equal(c.calcular('0,1+0,2'), 30)
+  assert.equal(c.calcular('12+'), 1200)
+  assert.equal(c.calcular('5÷0'), 0)
+  assert.equal(c.calcular(''), 0)
+})
+test('saldo e variação', () => {
+  const p = c.periodo('30D', REF)
+  assert.equal(p.dias, 31)
+  assert.equal(p.inicio, '2026-11-25')
+  assert.equal(c.saldoTotal(e), 175000)
+  assert.equal(c.variacao(c.saldoTotal(e), c.saldoTotal(e, p.anterior.fim)), 75)
+  assert.equal(c.variacao(100, 0), null)
+})
+test('médias da tabela de fluxo de caixa', () => {
+  const p = c.periodo('30D', REF), rs = c.registrosEm(e, p)
+  assert.equal(Math.round(c.somar(e, rs, 'receita') / p.dias), 2581)
+  assert.equal(Math.round(c.somar(e, rs, 'despesa') / p.dias), 161)
+})
+test('orçamento: gasto 6%, previsto 10%', () => {
+  const s = c.situacaoOrcamento(e, orc, 0, REF)
+  assert.deepEqual([s.inicio, s.fim], ['2026-12-01', '2026-12-31'])
+  assert.equal(Math.round(s.gasto / s.limite * 100), 6)
+  assert.equal(Math.round(s.previsto / s.limite * 100), 10)
+  assert.equal(s.restante, 75000)
+  assert.equal(s.status, 'dentro')
+  assert.equal(c.situacaoOrcamento(e, { ...orc, valor: 6000 }, 0, REF).status, 'tendendo')
+  assert.equal(c.situacaoOrcamento(e, { ...orc, valor: 4000 }, 0, REF).status, 'excedido')
+  assert.equal(c.situacaoOrcamento(e, { ...orc, categorias: ['comida'] }, 0, REF).previsto, 5000)
+  assert.equal(c.situacaoOrcamento(e, orc, -1, REF).gasto, 0)
+})
+test('semana começa na segunda', () => {
+  assert.deepEqual(c.periodoOrcamento({ periodo: 'semanal' }, 0, REF), { inicio: '2026-12-21', fim: '2026-12-27' })
+  assert.deepEqual(c.periodoOrcamento({ periodo: 'anual' }, 1, REF), { inicio: '2027-01-01', fim: '2027-12-31' })
+})
+test('planejado atrasado continua pendente e o dia 31 não se perde', () => {
+  const p = { proxima: '2027-01-31', intervalo: 1, unidade: 'mes', diaBase: 31 }
+  assert.deepEqual(c.ocorrencias(p, '2027-01-01', '2027-04-30', '2027-01-01'), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
+  assert.equal(c.ocorrencias({ ...p, proxima: '2027-01-10', unidade: null }, '2027-02-01', '2027-02-28', '2027-02-05').length, 1)
+})
+test('transferência e dívida mexem no saldo, não nas estatísticas', () => {
+  const x = structuredClone(e)
+  x.contas.push({ id: 'usd', moeda: 'USD', saldoInicial: 0 })
+  x.registros.push({ tipo: 'transferencia', valor: 10000, contaId: 'a', contaDestinoId: 'usd', valorDestino: 2000, data: REF })
+  x.registros.push({ tipo: 'despesa', valor: 30000, contaId: 'b', data: REF, dividaId: 'd', dividaPapel: 'inicial' })
+  x.registros.push({ tipo: 'receita', valor: 10000, contaId: 'b', data: REF, dividaId: 'd', dividaPapel: 'pagamento' })
+  assert.equal(c.saldoTotal(x), 155000)
+  assert.equal(c.somar(x, c.registrosEm(x, c.periodo('30D', REF)), 'despesa'), 5000)
+  assert.equal(c.restanteDivida(x, { id: 'd', valor: 30000 }), 20000)
+})
+test('previsão de saldo', () => {
+  const s = c.previsaoSaldo(e, '30D', REF)
+  assert.equal(s.planejados, -2900)
+  assert.equal(s.final, 175000 - 2900 - 5000 + 80000)
+})
