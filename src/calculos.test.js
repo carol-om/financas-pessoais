@@ -178,3 +178,10 @@ test('limite, dívida sobre a renda e investimentos', () => {
   const a = c.ativos(x, p)
   assert.deepEqual([a.investido, a.pct, a.contas[0].variacao], [155000, 100, 107])
 })
+test('sino e ordem dos cartões', () => {
+  const x = { ...e, orcamentos: [{ ...orc, valor: 4000 }, { ...orc, periodo: 'unica', inicio: '2026-01-01', fim: '2026-01-31' }] }
+  const a = c.alertas(x, REF)
+  assert.deepEqual([a.pagamentos.length, a.orcamentos.length, a.orcamentos[0].s.status], [1, 1, 'excedido'])
+  assert.deepEqual(c.moverCartao(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b'])
+  assert.deepEqual(c.moverCartao(['a', 'b'], 'a', -1), ['a', 'b'])
+})

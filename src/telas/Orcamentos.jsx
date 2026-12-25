@@ -32,7 +32,7 @@ export function CartaoOrcamento({ orcamento, s, modo = 'gasto', aoTocar }) {
   )
 }
 
-function FormOrcamento({ orcamento, fechar }) {
+export function FormOrcamento({ orcamento, fechar }) {
   const e = useDados()
   const moedas = MOEDAS.filter(([m]) => m === 'BRL' || e.cambio[m] || m === orcamento?.moeda)
   const inicial = orcamento ? { inicio: hoje(), fim: hoje(), ...orcamento }

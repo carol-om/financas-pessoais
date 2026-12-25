@@ -17,7 +17,7 @@ export function CartaoMeta({ meta, aoTocar }) {
   )
 }
 
-function FormMeta({ meta, fechar }) {
+export function FormMeta({ meta, fechar }) {
   const campos = [
     { nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true },
     { nome: 'alvo', rotulo: 'Quanto quer juntar', tipo: 'valor' },

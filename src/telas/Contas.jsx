@@ -6,7 +6,7 @@ import { mudar, novoId, useDados } from '../dados.js'
 
 const lerCotacao = t => Number(String(t ?? '').replace(',', '.'))
 
-function FormConta({ conta, fechar }) {
+export function FormConta({ conta, fechar }) {
   const e = useDados()
   const temRegistros = conta && e.registros.some(r => doRegistro(r, conta.id))
   const inicial = conta

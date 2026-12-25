@@ -308,3 +308,18 @@ export function ativos(e, per) {
   const investido = contas.reduce((s, x) => s + Math.max(0, x.saldo), 0)
   return { investido, outros: positivos - investido, pct: porcento(investido, positivos), contas }
 }
+
+// ---------- início ----------
+// o que o sino mostra: pagamentos vencidos ou de hoje e orçamentos estourando
+export const alertas = (e, ref = hoje()) => ({
+  pagamentos: [...vencidos(e, ref)].sort((a, b) => a.proxima.localeCompare(b.proxima)),
+  orcamentos: orcamentosAtuais(e, ref).filter(x => x.s.status !== 'dentro'),
+})
+export const orcamentosAtuais = (e, ref = hoje()) => e.orcamentos
+  .filter(o => o.periodo !== 'unica' || (o.inicio <= ref && ref <= o.fim))
+  .map(o => ({ o, s: situacaoOrcamento(e, o, 0, ref) }))
+export function moverCartao(painel, id, passo) {
+  const lista = [...painel], de = lista.indexOf(id), para = de + passo
+  if (de >= 0 && para >= 0 && para < lista.length) [lista[de], lista[para]] = [lista[para], lista[de]]
+  return lista
+}
