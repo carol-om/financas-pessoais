@@ -220,6 +220,13 @@ export function Formulario({ campos, inicial, aoSalvar, botao = 'Salvar', antes,
   )
 }
 
+export const Cartao = ({ titulo, pergunta, menu, children }) => (
+  <section className="cartao grande">
+    <header><div><h2>{titulo}</h2><small>{pergunta}</small></div>{menu}</header>
+    {children}
+  </section>
+)
+
 export const Barra = ({ pct, classe = '', texto }) => (
   <div className={'progresso ' + classe}>
     <progress max="100" value={Math.min(pct, 100)} aria-label={texto} />

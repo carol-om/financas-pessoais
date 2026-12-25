@@ -146,3 +146,35 @@ test('lista de compras: total, marcados no fim e reordenar', () => {
   assert.deepEqual(c.itensOrdenados(itens).map(i => i.id), ['2', '3', '1'])
   assert.deepEqual(c.moverItem(itens, '3', '1').map(i => i.id), ['3', '1', '2'])
 })
+test('cenário de conferência nas estatísticas', () => {
+  const x = { ...e, garantias: [] }, p = c.periodo('30D', REF)
+  const serie = c.serieSaldo(x, p.inicio, p.fim)
+  assert.deepEqual([serie.length, serie[0].total, serie.at(-1).total], [31, 100000, 175000])
+  assert.deepEqual(c.fluxo(x, p), { receita: 80000, despesa: 5000, saldo: 75000 })
+  assert.equal(c.serieAcumulada(x, p.inicio, p.dias, 'saldo').at(-1), 75000)
+  const [receita, despesa] = c.tabelaFluxo(x, p)
+  assert.deepEqual([receita.porDia, despesa.porDia, despesa.contagem], [2581, 161, 1])
+  assert.equal(c.ocorrenciasPlanejadas(x, p.proximo.inicio, p.proximo.fim, REF).length, 1)
+  assert.equal(c.previsaoSaldo(x, '30D', REF).final, 247100)
+  assert.deepEqual(c.somaPor(x, c.registrosEm(x, p), r => [r.categoria]), [['receita', 80000], ['comida/mercado', 5000]])
+  assert.deepEqual(c.saldoPorMoeda({ ...x, registros: [] }), [{ moeda: 'BRL', original: 100000, reais: 100000 }])
+})
+test('pedaços do período', () => {
+  assert.equal(c.baldes('7D', c.periodo('7D', REF)).length, 8)
+  const semanas = c.baldes('12S', c.periodo('12S', REF))
+  assert.deepEqual([semanas.length, semanas.at(-1).fim], [13, REF])
+  const meses = c.baldes('6M', c.periodo('6M', REF))
+  assert.deepEqual([meses.length, meses[0], meses[1].inicio], [7, { inicio: '2026-06-25', fim: '2026-06-30' }, '2026-07-01'])
+})
+test('limite, dívida sobre a renda e investimentos', () => {
+  const x = {
+    cambio: {}, contas: [{ id: 'cc', moeda: 'BRL', limite: 100000, saldoInicial: -25000 }, { id: 'inv', moeda: 'BRL', tipo: 'investimento', saldoInicial: 75000 }],
+    registros: [{ tipo: 'receita', valor: 100000, contaId: 'inv', data: REF }, { tipo: 'despesa', valor: 20000, contaId: 'inv', categoria: 'financeiras/juros', data: REF }],
+  }
+  const p = c.periodo('7D', REF)
+  assert.equal(c.usoDoLimite(x).pct, 25)
+  assert.deepEqual([c.usoPorConta(x, p)[0].medio, c.usoPorConta(x, p)[0].maximo], [25, 25])
+  assert.equal(c.dividaRenda(x, p).pct, 20)
+  const a = c.ativos(x, p)
+  assert.deepEqual([a.investido, a.pct, a.contas[0].variacao], [155000, 100, 107])
+})

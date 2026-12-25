@@ -218,3 +218,93 @@ export function moverItem(itens, id, paraId) {
   if (de >= 0 && para >= 0) lista.splice(para, 0, ...lista.splice(de, 1))
   return lista
 }
+
+// ---------- séries e resumos das estatísticas ----------
+// Map.groupBy não existe em celulares mais antigos
+const agrupar = (lista, chaveDe) => lista.reduce((m, x) => m.set(chaveDe(x), [...(m.get(chaveDe(x)) ?? []), x]), new Map())
+export const acumular = valores => valores.reduce((lista, v) => [...lista, (lista.at(-1) ?? 0) + v], [])
+const dias = (inicio, n) => Array.from({ length: n }, (_, i) => somarDias(inicio, i))
+// saldo de cada dia, passando uma vez só pelos registros
+export function serieSaldo(e, inicio, fim, contas = e.contas) {
+  const saldos = new Map(contas.map(c => [c.id, saldoConta(e, c.id, somarDias(inicio, -1))]))
+  const porDia = agrupar(e.registros.filter(r => r.data >= inicio && r.data <= fim), r => r.data)
+  return dias(inicio, diasEntre(inicio, fim) + 1).map(data => {
+    for (const r of porDia.get(data) ?? []) {
+      if (saldos.has(r.contaId)) saldos.set(r.contaId, saldos.get(r.contaId) + (r.tipo === 'receita' ? r.valor : -r.valor))
+      if (r.tipo === 'transferencia' && saldos.has(r.contaDestinoId)) saldos.set(r.contaDestinoId, saldos.get(r.contaDestinoId) + (r.valorDestino ?? r.valor))
+    }
+    return { data, total: contas.reduce((s, c) => s + emBRL(e, saldos.get(c.id), c.moeda), 0) }
+  })
+}
+// pedaços do período para os gráficos: dias, semanas ou meses
+export function baldes(chave, per) {
+  if (chave === '7D' || chave === '30D') return dias(per.inicio, per.dias).map(d => ({ inicio: d, fim: d }))
+  const lista = []
+  for (let inicio = per.inicio; inicio <= per.fim;) {
+    const prox = chave === '12S' ? somarDias(inicio, 7) : somarMeses(inicio.slice(0, 7) + '-01', 1)
+    const fim = somarDias(prox, -1)
+    lista.push({ inicio, fim: fim > per.fim ? per.fim : fim })
+    inicio = prox
+  }
+  return lista
+}
+export function fluxo(e, intervalo) {
+  const rs = registrosEm(e, intervalo), receita = somar(e, rs, 'receita'), despesa = somar(e, rs, 'despesa')
+  return { receita, despesa, saldo: receita - despesa }
+}
+// acumulado dia a dia; tipo: 'saldo' (receita - despesa), 'receita' ou 'despesa'
+export function serieAcumulada(e, inicio, n, tipo) {
+  const porDia = agrupar(registrosEm(e, { inicio, fim: somarDias(inicio, n - 1) }), r => r.data)
+  return acumular(dias(inicio, n).map(d => {
+    const rs = porDia.get(d) ?? []
+    return tipo === 'saldo' ? somar(e, rs, 'receita') - somar(e, rs, 'despesa') : somar(e, rs, tipo)
+  }))
+}
+// soma por chave (categoria, etiqueta...). Um registro pode ter várias chaves.
+export function somaPor(e, registros, chavesDe) {
+  const soma = new Map()
+  for (const r of registros) for (const k of chavesDe(r)) soma.set(k, (soma.get(k) ?? 0) + valorRegistro(e, r))
+  return [...soma].sort((a, b) => b[1] - a[1])
+}
+export const maiores = (e, registros, n) => [...registros].sort((a, b) => valorRegistro(e, b) - valorRegistro(e, a)).slice(0, n)
+export function tabelaFluxo(e, per) {
+  const rs = registrosEm(e, per)
+  return ['receita', 'despesa'].map(tipo => {
+    const contagem = rs.filter(r => r.tipo === tipo).length, total = somar(e, rs, tipo)
+    return { tipo, contagem, total, porDia: Math.round(total / per.dias), porRegistro: contagem ? Math.round(total / contagem) : 0 }
+  })
+}
+export const ocorrenciasPlanejadas = (e, inicio, fim, ref = hoje()) =>
+  e.planejados.flatMap(p => ocorrencias(p, inicio, fim, ref).map(data => ({ p, data, valor: valorPlanejado(e, p) })))
+    .sort((a, b) => a.data.localeCompare(b.data))
+export const saldoPorMoeda = e => [...agrupar(e.contas, c => c.moeda)].map(([moeda, contas]) =>
+  ({ moeda, original: contas.reduce((s, c) => s + saldoConta(e, c.id), 0), reais: subtotal(e, contas) }))
+
+// ---------- crédito e ativos ----------
+const usado = saldo => Math.max(0, -saldo)
+export function usoDoLimite(e) {
+  const contas = e.contas.filter(c => c.limite > 0)
+  const limite = contas.reduce((s, c) => s + emBRL(e, c.limite, c.moeda), 0)
+  const gasto = contas.reduce((s, c) => s + usado(emBRL(e, saldoConta(e, c.id), c.moeda)), 0)
+  return { limite, usado: gasto, disponivel: Math.max(0, limite - gasto), pct: porcento(gasto, limite) }
+}
+export const usoPorConta = (e, per) => e.contas.filter(c => c.limite > 0).map(c => {
+  const usos = serieSaldo(e, per.inicio, per.fim, [c]).map(d => usado(d.total))
+  const limite = emBRL(e, c.limite, c.moeda)
+  return { conta: c, medio: porcento(usos.reduce((s, v) => s + v, 0) / usos.length, limite), maximo: porcento(Math.max(...usos), limite) }
+})
+export const DIVIDAS_RECORRENTES = ['moradia/financiamento', 'veiculo/financiamento', 'financeiras/juros']
+export function dividaRenda(e, per) {
+  const rs = registrosEm(e, per), renda = somar(e, rs, 'receita')
+  const porTipo = DIVIDAS_RECORRENTES.map(c => [c, somar(e, rs.filter(r => r.categoria === c), 'despesa')])
+  const total = porTipo.reduce((s, x) => s + x[1], 0)
+  return { renda, total, porTipo, pct: renda ? porcento(total, renda) : null }
+}
+export function ativos(e, per) {
+  const emReais = (c, ate) => emBRL(e, saldoConta(e, c.id, ate), c.moeda)
+  const positivos = e.contas.reduce((s, c) => s + Math.max(0, emReais(c)), 0)
+  const contas = e.contas.filter(c => c.tipo === 'investimento').map(c =>
+    ({ conta: c, saldo: emReais(c), variacao: variacao(emReais(c), emReais(c, per.anterior.fim)) }))
+  const investido = contas.reduce((s, x) => s + Math.max(0, x.saldo), 0)
+  return { investido, outros: positivos - investido, pct: porcento(investido, positivos), contas }
+}
