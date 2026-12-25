@@ -132,8 +132,10 @@ export const restanteDivida = (e, d) => d.valor -
 export const subtotal = (e, contas) => contas.reduce((s, c) => s + emBRL(e, saldoConta(e, c.id), c.moeda), 0)
 export const doRegistro = (r, contaId) => r.contaId === contaId || r.contaDestinoId === contaId
 export function excluirRegistro(e, id) {
+  const antigo = e.registros.find(r => r.id === id)
   e.registros = e.registros.filter(r => r.id !== id)
   e.garantias = e.garantias.filter(g => g.registroId !== id)
+  if (antigo?.dividaPapel === 'pagamento') atualizarDivida(e, antigo.dividaId)
 }
 export function excluirConta(e, id) {
   // transferências apagadas não podem mudar o saldo das outras contas
@@ -184,4 +186,35 @@ export function totalOrcamentos(situacoes) {
 export const guardarNaMeta = (e, id, valor) => {
   const m = e.metas.find(x => x.id === id)
   m.guardado = Math.max(0, m.guardado + valor)
+}
+
+// ---------- dívidas: registros ligados ----------
+// emprestar sai da conta e o pagamento volta; pegar emprestado é o contrário
+const tipoNaDivida = (d, papel) => (d.sentido === 'emprestei') === (papel === 'inicial') ? 'despesa' : 'receita'
+export function registroDeDivida(d, papel, { id, valor, contaId, data }, hora = agora()) {
+  const tipo = tipoNaDivida(d, papel)
+  const nota = papel === 'pagamento' ? `Pagamento: ${d.pessoa}` : d.sentido === 'emprestei' ? `Emprestei para ${d.pessoa}` : `Peguei com ${d.pessoa}`
+  return {
+    id, tipo, valor, contaId, contaDestinoId: '', categoria: tipo === 'receita' ? 'receita' : 'outros', nota, etiquetas: [], beneficiario: '',
+    data, hora, pagamento: 'transferencia', status: 'compensado', local: '', anexos: [], dividaId: d.id, dividaPapel: papel,
+  }
+}
+// fecha quando não falta nada e reabre se um pagamento sair
+export function atualizarDivida(e, id) {
+  const d = e.dividas.find(x => x.id === id)
+  if (d) d.fechada = restanteDivida(e, d) <= 0
+}
+export function excluirDivida(e, id) {
+  e.registros.filter(r => r.dividaId === id).forEach(r => excluirRegistro(e, r.id))
+  e.dividas = e.dividas.filter(d => d.id !== id)
+}
+export const faltaNasDividas = (e, lista) => lista.reduce((s, d) => s + Math.max(0, restanteDivida(e, d)), 0)
+
+// ---------- listas de compras ----------
+export const totalLista = l => l.itens.reduce((s, i) => s + i.preco, 0)
+export const itensOrdenados = itens => [...itens.filter(i => !i.feito), ...itens.filter(i => i.feito)]
+export function moverItem(itens, id, paraId) {
+  const lista = [...itens], de = lista.findIndex(i => i.id === id), para = lista.findIndex(i => i.id === paraId)
+  if (de >= 0 && para >= 0) lista.splice(para, 0, ...lista.splice(de, 1))
+  return lista
 }

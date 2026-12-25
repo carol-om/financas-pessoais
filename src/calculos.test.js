@@ -123,3 +123,26 @@ test('total dos orçamentos, porcentagem e metas', () => {
   c.guardarNaMeta(x, 'm', -500)
   assert.equal(x.metas[0].guardado, 0)
 })
+test('dívida paga em duas partes fecha sozinha e não altera as estatísticas', () => {
+  const x = { ...structuredClone(e), garantias: [], dividas: [{ id: 'd', sentido: 'emprestei', pessoa: 'Ana', valor: 30000, fechada: false }] }
+  const d = x.dividas[0], p = c.periodo('30D', REF)
+  const despesa = c.somar(x, c.registrosEm(x, p), 'despesa')
+  const lancar = (papel, id, valor) => x.registros.push(c.registroDeDivida(d, papel, { id, valor, contaId: 'b', data: REF }, '10:00'))
+  lancar('inicial', 'i', 30000)
+  assert.equal(c.saldoConta(x, 'b'), 30000)
+  lancar('pagamento', 'p1', 10000); c.atualizarDivida(x, 'd')
+  assert.deepEqual([d.fechada, c.restanteDivida(x, d)], [false, 20000])
+  lancar('pagamento', 'p2', 20000); c.atualizarDivida(x, 'd')
+  assert.deepEqual([d.fechada, c.saldoConta(x, 'b')], [true, 60000])
+  assert.equal(c.somar(x, c.registrosEm(x, p), 'despesa'), despesa)
+  c.excluirRegistro(x, 'p2')
+  assert.equal(d.fechada, false)
+  c.excluirDivida(x, 'd')
+  assert.equal(x.registros.length, 2)
+})
+test('lista de compras: total, marcados no fim e reordenar', () => {
+  const itens = [{ id: '1', preco: 500, feito: true }, { id: '2', preco: 250 }, { id: '3', preco: 0 }]
+  assert.equal(c.totalLista({ itens }), 750)
+  assert.deepEqual(c.itensOrdenados(itens).map(i => i.id), ['2', '3', '1'])
+  assert.deepEqual(c.moverItem(itens, '3', '1').map(i => i.id), ['3', '1', '2'])
+})

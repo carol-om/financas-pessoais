@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck } from 'lucide-react'
 import { Aviso, Tela, voltar } from './ui.jsx'
 import { useDados } from './dados.js'
-import { situacaoOrcamento, vencidos } from './calculos.js'
+import { diasEntre, hoje, situacaoOrcamento, vencidos } from './calculos.js'
 import Inicio from './telas/Inicio.jsx'
 import Estatisticas from './telas/Estatisticas.jsx'
 import Registro from './telas/Registro.jsx'
@@ -35,7 +35,12 @@ function Mais() {
   const orcamentos = quantos('excedido') ? `${quantos('excedido')} ${quantos('excedido') === 1 ? 'excedido' : 'excedidos'}`
     : quantos('tendendo') ? `${quantos('tendendo')} tendendo a exceder` : status.length ? 'Tudo dentro' : ''
   const metas = e.metas.length === 1 ? '1 meta' : e.metas.length ? `${e.metas.length} metas` : ''
-  const situacao = { orcamentos, metas, registro: registros.length === 1 ? '1 registro' : `${registros.length} registros`, planejados: aPagar ? `${aPagar} para pagar` : 'Nada vencendo' }
+  const conta = (n, um, varios) => n ? `${n} ${n === 1 ? um : varios}` : ''
+  const vencendo = e.garantias.filter(g => { const n = diasEntre(hoje(), g.validade); return n >= 0 && n <= 30 }).length
+  const dividas = conta(e.dividas.filter(d => !d.fechada).length, 'em aberto', 'em aberto')
+  const listas = conta(e.listas.length, 'lista', 'listas')
+  const garantias = vencendo ? conta(vencendo, 'vencendo', 'vencendo') : conta(e.garantias.length, 'garantia', 'garantias')
+  const situacao = { orcamentos, metas, dividas, listas, garantias, registro: registros.length === 1 ? '1 registro' : `${registros.length} registros`, planejados: aPagar ? `${aPagar} para pagar` : 'Nada vencendo' }
   return (
     <Tela titulo="Mais">
       <div className="grade">

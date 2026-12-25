@@ -161,3 +161,17 @@ input.chave { width: 28px; min-height: 48px; accent-color: var(--principal); }
 .icone-opcao { display: grid; place-items: center; width: 48px; }
 .cores .icone-opcao { color: var(--texto); border: 1px solid var(--linha); }
 .cores .icone-opcao[aria-pressed=true] { background: var(--principal); color: var(--sobre-principal); }
+.adicionar { margin-top: 8px; }
+.adicionar > .grande { flex: 2; }
+.adicionar > button { flex: none; width: 48px; font-size: 24px; padding: 0; }
+.compra { display: flex; align-items: center; gap: 4px; margin-top: 8px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); }
+.compra label { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; min-height: 48px; padding: 0 4px 0 0; }
+.compra label > span:not(.valor) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.compra .valor { white-space: nowrap; }
+.compra input { width: 24px; min-height: 24px; flex: none; margin: 0; accent-color: var(--principal); }
+.compra.feito { padding-left: 12px; color: var(--texto2); }
+.compra.feito label > span:not(.valor) { text-decoration: line-through; }
+.alca { display: grid; place-items: center; width: 44px; min-height: 48px; touch-action: none; color: var(--texto2); cursor: grab; }
+.compra label { flex-wrap: wrap; row-gap: 0; }
+.compra label > span:not(.valor) { flex: 1 1 9em; }
+.compra label > .valor { margin-left: auto; }

@@ -68,7 +68,7 @@ function UmaConta({ conta }) {
       {folha === 'editar' && <FormConta conta={conta} fechar={() => setFolha(null)} />}
       {folha === 'excluir' && (
         <Confirmar titulo="Excluir conta?" fechar={() => setFolha(null)} botao="Excluir" sim={excluir}
-          texto={`${conta.nome} será excluída junto com ${quantos} ${quantos === 1 ? 'registro' : 'registros'}. Não dá para desfazer.`} />
+          texto={`${conta.nome} será excluída junto com ${quantos} ${quantos === 1 ? 'registro' : 'registros'}. Não dá para desfazer.${e.registros.some(r => r.dividaId && doRegistro(r, conta.id)) ? ' Há registros de dívidas nesta conta: os pagamentos apagados voltam a ser devidos.' : ''}`} />
       )}
     </Tela>
   )

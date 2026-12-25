@@ -3,7 +3,7 @@ import { Camera, Delete, Image, LayoutTemplate, Trash2 } from 'lucide-react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Confirmar, Folha, Formulario, Item, ListaRegistros, Segmentos, Tela, Vazio, avisar, ir, textoValor, voltar } from '../ui.jsx'
 import { GARANTIAS, PAGAMENTOS, categoria } from '../constantes.js'
-import { agora, avancar, calcular, conta, excluirRegistro, formatar, hoje, moedasDiferentes, orcamentosPiorados, registroDoPlanejado, somarMeses } from '../calculos.js'
+import { agora, atualizarDivida, avancar, calcular, conta, excluirRegistro, formatar, hoje, moedasDiferentes, orcamentosPiorados, registroDoPlanejado, somarMeses } from '../calculos.js'
 import { dados, mudar, novoId, useDados } from '../dados.js'
 
 const TIPOS = [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência']]
@@ -41,14 +41,14 @@ async function gravarRecibo(foto) {
   return nome
 }
 
-function Recibo({ nome, remover }) {
+export function Recibo({ nome, remover }) {
   const [url, setUrl] = useState()
   const [aberto, setAberto] = useState(false)
   useEffect(() => { Filesystem.readFile(arquivo(nome)).then(r => setUrl('data:image/jpeg;base64,' + r.data), () => {}) }, [nome])
   return (
     <div className="recibo">
       <button type="button" aria-label="Abrir recibo" onClick={() => setAberto(true)}>{url ? <img src={url} alt="Recibo" /> : '…'}</button>
-      <button type="button" className="secundario" onClick={remover}>Remover</button>
+      {remover && <button type="button" className="secundario" onClick={remover}>Remover</button>}
       {aberto && <Folha titulo="Recibo" fechar={() => setAberto(false)}><img className="inteira" src={url} alt="Recibo" /></Folha>}
     </div>
   )
@@ -110,6 +110,11 @@ function salvarRegistro(id, { expressao, garantia, validade, ...v }) {
     if (i < 0) d.registros.push(registro)
     else d.registros[i] = registro
     if (!id && registro.planejadoId) avancar(d, registro.planejadoId)
+    if (registro.dividaId) {
+      const divida = d.dividas.find(x => x.id === registro.dividaId)
+      if (divida && registro.dividaPapel === 'inicial') divida.valor = registro.valor
+      atualizarDivida(d, registro.dividaId)
+    }
 
     const antiga = d.garantias.find(g => g.registroId === registro.id)
     d.garantias = d.garantias.filter(g => g !== antiga)
@@ -129,7 +134,8 @@ function Editor({ id, registro, copia }) {
   const e = useDados()
   const [folha, setFolha] = useState(null)
   const [preenchido, setPreenchido] = useState(() => ({ chave: 0, valores: valoresIniciais(e, registro, copia) }))
-  const contas = e.contas.map(c => [c.id, c.nome])
+  const deDivida = !!registro?.dividaId && !copia // dívidas são em reais e o tipo não muda
+  const contas = e.contas.filter(c => !deDivida || c.moeda === 'BRL').map(c => [c.id, c.nome])
   const sugestoes = [...new Set(e.registros.flatMap(r => r.etiquetas ?? []))]
 
   const campos = v => [
@@ -179,14 +185,18 @@ function Editor({ id, registro, copia }) {
       <Formulario key={preenchido.chave} campos={campos} inicial={preenchido.valores} validar={validar} aoSalvar={v => salvarRegistro(id, v)}
         antes={(v, set, erros) => (
           <>
-            <Segmentos opcoes={TIPOS} valor={v.tipo} mudar={tipo => set({ tipo, ...ultimos(e, tipo) })} />
-            <button type="button" className="secundario modelos" onClick={() => setFolha({ modelos: v })}><LayoutTemplate aria-hidden />Modelos</button>
+            {deDivida ? <p><small>Este registro faz parte de uma dívida.</small></p> : (
+              <>
+                <Segmentos opcoes={TIPOS} valor={v.tipo} mudar={tipo => set({ tipo, ...ultimos(e, tipo) })} />
+                <button type="button" className="secundario modelos" onClick={() => setFolha({ modelos: v })}><LayoutTemplate aria-hidden />Modelos</button>
+              </>
+            )}
             <Teclado expressao={v.expressao} mudar={expressao => set({ expressao })} erro={erros.expressao} />
           </>
         )}
         depois={v => (
           <>
-            <button type="button" className="secundario" onClick={() => setFolha({ novoModelo: v })}>Salvar como modelo</button>
+            {!deDivida && <button type="button" className="secundario" onClick={() => setFolha({ novoModelo: v })}>Salvar como modelo</button>}
             {id && (
               <div className="linha">
                 <button type="button" className="secundario" onClick={() => ir('novo/' + id)}>Duplicar</button>
