@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Clock, Search, X } from 'lucide-react'
-import { GRUPOS, ICONES, categoria } from './constantes.js'
+import { ArrowLeft, ArrowRightLeft, Clock, Search, X } from 'lucide-react'
+import { ICONES } from './constantes.js'
 import { calcular, conta, doRegistro, formatar } from './calculos.js'
-import { useDados } from './dados.js'
+import { dados, useDados } from './dados.js'
 
 export const avisar = (texto, desfazer) => window.dispatchEvent(new CustomEvent('aviso', { detail: desfazer ? { texto, desfazer } : texto }))
 export const voltar = () => history.length > 1 ? history.back() : location.replace('#/')
 export const ir = rota => { location.hash = '/' + rota }
+
+export function categoria(id) {
+  if (!id) return { nome: 'Transferência', Icone: ArrowRightLeft, cor: '#5B6875' }
+  const [g, s] = id.split('/')
+  const grupos = dados().categorias
+  const grupo = grupos.find(x => x.id === g) ?? grupos.find(x => x.id === 'outros')
+  return { nome: grupo.subs.find(x => x.id === s)?.nome ?? grupo.nome, Icone: ICONES[grupo.icone] ?? ICONES.formas, cor: grupo.cor }
+}
 
 export function Tela({ titulo, comVoltar, acoes, rodape, children }) {
   return (
@@ -86,18 +94,19 @@ export function Segmentos({ opcoes, valor, mudar }) {
 export const semAcento = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function SeletorCategoria({ receita, escolher, fechar }) {
+  const { categorias } = useDados()
   const [busca, setBusca] = useState('')
   const serve = nome => semAcento(nome).includes(semAcento(busca))
   return (
     <Folha titulo="Categoria" fechar={fechar}>
       <input type="search" placeholder="Buscar categoria" aria-label="Buscar categoria" value={busca} onChange={e => setBusca(e.target.value)} />
-      {GRUPOS.filter(g => g[0].startsWith('receita') === receita).map(([id, nome, , Icone, cor, subs]) => {
-        const filhos = subs.filter(s => serve(nome) || serve(s[1]))
-        if (!serve(nome) && !filhos.length) return null
+      {categorias.filter(g => g.receita === receita).map(g => {
+        const filhos = g.subs.filter(s => serve(g.nome) || serve(s.nome))
+        if (!serve(g.nome) && !filhos.length) return null
         return (
-          <div key={id}>
-            <Item Icone={Icone} cor={cor} titulo={nome} aoTocar={() => escolher(id)} />
-            <div className="subs">{filhos.map(([s, n]) => <button key={s} type="button" onClick={() => escolher(`${id}/${s}`)}>{n}</button>)}</div>
+          <div key={g.id}>
+            <Item Icone={ICONES[g.icone]} cor={g.cor} titulo={g.nome} aoTocar={() => escolher(g.id)} />
+            <div className="subs">{filhos.map(s => <button key={s.id} type="button" onClick={() => escolher(`${g.id}/${s.id}`)}>{s.nome}</button>)}</div>
           </div>
         )
       })}

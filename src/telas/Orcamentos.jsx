@@ -35,7 +35,7 @@ export function CartaoOrcamento({ orcamento, s, modo = 'gasto', aoTocar }) {
 export function FormOrcamento({ orcamento, fechar }) {
   const e = useDados()
   const moedas = MOEDAS.filter(([m]) => m === 'BRL' || e.cambio[m] || m === orcamento?.moeda)
-  const inicial = orcamento ? { inicio: hoje(), fim: hoje(), ...orcamento }
+  const inicial = orcamento ? { inicio: hoje(), fim: hoje(), ...orcamento, contas: orcamento.contas.filter(id => e.contas.some(c => c.id === id)) }
     : { nome: '', periodo: lembrado.aba, inicio: hoje(), fim: hoje(), valor: 0, moeda: 'BRL', categorias: [], contas: [], etiquetas: [], avisarTendencia: true, avisarExcedido: true }
   const campos = [
     { nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true },
@@ -84,6 +84,8 @@ function UmOrcamento({ orcamento, desloc }) {
     <Tela titulo={orcamento.nome} comVoltar>
       <p><small>{nomePeriodo(orcamento.periodo, s)}</small></p>
       <CartaoOrcamento orcamento={orcamento} s={s} modo="restante" />
+      {orcamento.contas.length > 0 && !orcamento.contas.some(id => e.contas.some(c => c.id === id)) &&
+        <p className="erro">A conta deste orçamento foi excluída. Toque em Editar e escolha outra.</p>}
       <div className="linha">
         <button type="button" className="secundario" onClick={() => setFolha('editar')}>Editar</button>
         <button type="button" className="secundario despesa" onClick={excluir}>Excluir</button>

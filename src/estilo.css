@@ -83,11 +83,11 @@ button.icone { display: grid; place-items: center; border: 0; background: none; 
 .secao summary span:first-child::before { content: '▸ '; }
 .secao[open] summary span:first-child::before { content: '▾ '; }
 
-.item { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; text-align: left; }
-.item .texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; margin-top: 8px; text-align: left; }
+.item .texto { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 .item .texto strong { display: block; font-weight: 500; }
 .item small svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
-.item .valor, .secao .valor { text-align: right; white-space: nowrap; }
+.item .valor, .secao .valor { margin-left: auto; text-align: right; white-space: nowrap; }
 .item.conta, .cartao.destaque { border-left-width: 6px; }
 .bolha { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; flex: none; }
 .bolha svg { width: 20px; height: 20px; }
@@ -209,8 +209,14 @@ tbody th { text-align: left; font-weight: 400; color: var(--texto2); }
 .link { display: flex; align-items: center; justify-content: center; min-height: 48px; font-weight: 600; }
 .sino { position: relative; }
 .ponto { position: absolute; top: 10px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--despesa); border: 2px solid var(--fundo); }
-.grade.contas { margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grade.contas { margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); gap: 8px; }
 .atalho.conta { min-height: 72px; padding: 12px; gap: 4px; justify-content: space-between; border-left-width: 6px; }
 .atalho.conta strong { overflow-wrap: anywhere; }
 .adicionar-conta { align-items: center; justify-content: center; min-height: 72px; padding: 12px; color: var(--principal); font-weight: 600; border-style: dashed; }
 .dica-planejados { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.espaco { margin-top: 12px; }
+/* com o teclado aberto a tela encolhe: o menu de baixo sai da frente */
+@media (max-height: 520px) {
+  body { --barra: 0px; }
+  .barra-inferior { display: none; }
+}

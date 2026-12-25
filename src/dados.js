@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+import { CATEGORIAS_PADRAO } from './constantes.js'
 
 const arq = path => ({ path, directory: Directory.Data, encoding: Encoding.UTF8 })
 const INICIAL = {
   versao: 1, cambio: {}, painel: ['gastos-categoria', 'ultimos', 'saldo-tendencia', 'proximos'], dicaPlanejados: true,
-  contas: [], registros: [], modelos: [], planejados: [], orcamentos: [], metas: [], dividas: [], listas: [], garantias: [],
+  categorias: CATEGORIAS_PADRAO, contas: [], registros: [], modelos: [], planejados: [], orcamentos: [], metas: [], dividas: [], listas: [], garantias: [],
 }
 let estado = INICIAL, fila = Promise.resolve()
 const ouvintes = new Set()

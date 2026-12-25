@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
-import { Folha, Formulario, Item, Segmentos, Tela, Vazio, avisar, dataPorExtenso, ir, semAcento } from '../ui.jsx'
-import { categoria } from '../constantes.js'
-import { avancar, confirmarPlanejado, conta, diasEntre, formatar, hoje, moedasDiferentes, orcamentosPiorados, valorPlanejado } from '../calculos.js'
+import { Folha, Formulario, Item, Segmentos, Tela, Vazio, avisar, categoria, dataPorExtenso, ir, semAcento } from '../ui.jsx'
+import { avancar, confirmarPlanejado, conta, diasEntre, formatar, hoje, categoriaValida, moedasDiferentes, orcamentosPiorados, valorPlanejado } from '../calculos.js'
 import { dados, mudar, novoId, useDados } from '../dados.js'
 
 const UNIDADES = { dia: ['Todo dia', 'dias'], semana: ['Toda semana', 'semanas'], mes: ['Todo mês', 'meses'], ano: ['Todo ano', 'anos'] }
@@ -19,11 +18,11 @@ function FormPlanejado({ planejado, fechar }) {
   const e = useDados()
   const contas = e.contas.map(c => [c.id, c.nome])
   const inicial = planejado
-    ? { ...planejado, unidade: planejado.unidade ?? '', intervalo: String(planejado.intervalo ?? 1), categoria: planejado.categoria || 'comida/mercado' }
-    : { nome: '', tipo: 'despesa', valor: 0, contaId: contas[0][0], contaDestinoId: contas[1]?.[0] ?? '', categoria: 'moradia/contas', etiquetas: [], proxima: hoje(), unidade: 'mes', intervalo: '1' }
+    ? { ...planejado, unidade: planejado.unidade ?? '', intervalo: String(planejado.intervalo ?? 1), categoria: planejado.categoria || categoriaValida(e, 'comida/mercado') }
+    : { nome: '', tipo: 'despesa', valor: 0, contaId: contas[0][0], contaDestinoId: contas[1]?.[0] ?? '', categoria: categoriaValida(e, 'moradia/contas'), etiquetas: [], proxima: hoje(), unidade: 'mes', intervalo: '1' }
   const campos = v => [
     { nome: 'tipo', rotulo: 'Tipo', tipo: 'segmentos', opcoes: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência']],
-      aoMudar: t => ({ categoria: t === 'receita' ? 'receita/salario' : 'moradia/contas' }) },
+      aoMudar: t => ({ categoria: t === 'receita' ? categoriaValida(e, 'receita/salario', 'receita') : categoriaValida(e, 'moradia/contas') }) },
     { nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true },
     { nome: 'valor', rotulo: 'Valor', tipo: 'valor' },
     { nome: 'contaId', rotulo: v.tipo === 'transferencia' ? 'De' : 'Conta', tipo: 'lista', opcoes: contas },

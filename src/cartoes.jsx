@@ -1,23 +1,23 @@
 import { useState } from 'react'
-import { Barra, Item, Segmentos, dataPorExtenso, ir } from './ui.jsx'
+import { Barra, Item, Segmentos, categoria, dataPorExtenso, ir } from './ui.jsx'
 import { Barras, Linha, Rosca, SemDados } from './graficos.jsx'
-import { CORES, GRUPOS, categoria } from './constantes.js'
+import { CORES } from './constantes.js'
 import * as c from './calculos.js'
 
 const { formatar } = c
 const DUAS = ['#0F5C63', '#C2620E', '#7A4FB5'] // cores conferidas para daltonismo
 const VERDE = '#1B7F50', VERMELHO = '#BF3B2B', PRINCIPAL = DUAS[0]
-const NATUREZAS = [['O', 'Obrigatório', DUAS[0]], ['N', 'Necessário', DUAS[1]], ['D', 'Desejo', DUAS[2]]]
+const CORES_NATUREZA = [['O', 'Obrigatório', DUAS[0]], ['N', 'Necessário', DUAS[1]], ['D', 'Desejo', DUAS[2]]]
 
 export const pct = v => v === null ? '—' : `${v > 0 ? '+' : ''}${v}%`
 const curta = d => `${d.slice(8)}/${d.slice(5, 7)}`
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const rotulo = (chave, b) => chave === '6M' || chave === '1A' ? `${MESES[b.inicio.slice(5, 7) - 1]}/${b.inicio.slice(2, 4)}` : curta(b.inicio)
 const grupoDe = r => [(r.categoria || 'outros').split('/')[0]]
-const naturezaDe = r => {
+const naturezaDe = (e, r) => {
   const [g, s] = (r.categoria || 'outros').split('/')
-  const grupo = GRUPOS.find(x => x[0] === g) ?? GRUPOS.find(x => x[0] === 'outros')
-  return grupo[5].find(x => x[0] === s)?.[2] ?? grupo[2]
+  const grupo = e.categorias.find(x => x.id === g) ?? e.categorias.find(x => x.id === 'outros')
+  return grupo.subs.find(x => x.id === s)?.natureza || grupo.natureza
 }
 const barra = (nome, valor, cor = PRINCIPAL, texto) => ({ rotulo: nome, partes: [{ valor, cor }], texto })
 const linhas = lista => lista.map(([a, b]) => `${a}: ${b}`).join('\n')
@@ -143,16 +143,16 @@ function GastosCategoria({ e, chave }) {
     <ListaDeRegistros e={e} registros={c.maiores(e, rs, 5)} />
   </>
 }
-const porNatureza = (e, rs) => NATUREZAS.map(([n, nome, cor]) => ({ n, nome, cor, valor: c.somar(e, rs.filter(r => naturezaDe(r) === n), 'despesa') }))
+const porNatureza = (e, rs) => CORES_NATUREZA.map(([n, nome, cor]) => ({ n, nome, cor, valor: c.somar(e, rs.filter(r => naturezaDe(e, r) === n), 'despesa') }))
 function Natureza({ e, chave }) {
   const [filtro, setFiltro] = useState('tudo')
-  const rs = despesas(e, chave).filter(r => filtro === 'tudo' || naturezaDe(r) === filtro)
+  const rs = despesas(e, chave).filter(r => filtro === 'tudo' || naturezaDe(e, r) === filtro)
   const itens = c.baldes(chave, c.periodo(chave)).map(b => ({
     rotulo: rotulo(chave, b),
     partes: porNatureza(e, rs.filter(r => r.data >= b.inicio && r.data <= b.fim)).map(x => ({ valor: x.valor, cor: x.cor, nome: x.nome })),
   }))
   return <>
-    <Segmentos opcoes={[['tudo', 'Tudo'], ...NATUREZAS.map(([n, nome]) => [n, nome])]} valor={filtro} mudar={setFiltro} />
+    <Segmentos opcoes={[['tudo', 'Tudo'], ...CORES_NATUREZA.map(([n, nome]) => [n, nome])]} valor={filtro} mudar={setFiltro} />
     <Barras itens={itens} />
     <ul className="legenda">{porNatureza(e, rs).map(x => <li key={x.n}><i style={{ background: x.cor }} /><span>{x.nome}</span><span className="valor">{formatar(x.valor)}</span></li>)}</ul>
     {rs.length > 0 && <><h3>Principais categorias</h3>

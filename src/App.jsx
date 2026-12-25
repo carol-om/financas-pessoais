@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { App as Aparelho } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck } from 'lucide-react'
+import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck, Tags } from 'lucide-react'
 import { Aviso, Tela, voltar } from './ui.jsx'
 import { useDados } from './dados.js'
 import { diasEntre, hoje, situacaoOrcamento, vencidos } from './calculos.js'
@@ -15,6 +15,7 @@ import Metas from './telas/Metas.jsx'
 import Dividas from './telas/Dividas.jsx'
 import Listas from './telas/Listas.jsx'
 import Garantias from './telas/Garantias.jsx'
+import Categorias from './telas/Categorias.jsx'
 
 const MAIS = [
   ['registro', 'Registros', List],
@@ -24,6 +25,7 @@ const MAIS = [
   ['dividas', 'Dívidas', HandCoins],
   ['listas', 'Listas de compras', ShoppingCart],
   ['garantias', 'Garantias', ShieldCheck],
+  ['categorias', 'Categorias', Tags],
 ]
 
 function Mais() {
@@ -57,7 +59,7 @@ const Novo = ({ id }) => <Registro id={id} novo />
 const TELAS = {
   '': Inicio, estatisticas: Estatisticas, novo: Novo, contas: Contas, mais: Mais,
   registro: Registro, planejados: Planejados, orcamentos: Orcamentos, metas: Metas,
-  dividas: Dividas, listas: Listas, garantias: Garantias,
+  dividas: Dividas, listas: Listas, garantias: Garantias, categorias: Categorias,
 }
 
 const ouvirRota = f => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f))
@@ -69,6 +71,15 @@ export default function App() {
   const formulario = nome === 'novo' || (nome === 'registro' && id) // sem a barra, sobra espaço para o teclado
   useEffect(() => { scrollTo(0, 0) }, [nome, id])
   useEffect(() => { document.body.classList.toggle('sem-barra', !!formulario) }, [formulario])
+
+  // quando o teclado abre, traz o campo para o meio da tela
+  useEffect(() => {
+    const ver = ({ target }) => {
+      if (target.matches('input:not([type=checkbox]):not([type=file])')) setTimeout(() => target.scrollIntoView({ block: 'center' }), 300)
+    }
+    addEventListener('focusin', ver)
+    return () => removeEventListener('focusin', ver)
+  }, [])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return

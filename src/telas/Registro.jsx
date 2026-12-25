@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Camera, Delete, Image, LayoutTemplate, Trash2 } from 'lucide-react'
+import { Camera, Delete, Image, LayoutTemplate, Pencil, Trash2 } from 'lucide-react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
-import { Confirmar, Folha, Formulario, Item, ListaRegistros, Segmentos, Tela, Vazio, avisar, ir, textoValor, voltar } from '../ui.jsx'
-import { GARANTIAS, PAGAMENTOS, categoria } from '../constantes.js'
-import { agora, atualizarDivida, avancar, calcular, conta, excluirRegistro, formatar, hoje, moedasDiferentes, orcamentosPiorados, registroDoPlanejado, somarMeses } from '../calculos.js'
+import { Confirmar, Folha, Formulario, Item, ListaRegistros, Segmentos, Tela, Vazio, avisar, categoria, ir, textoValor, voltar } from '../ui.jsx'
+import { GARANTIAS, PAGAMENTOS } from '../constantes.js'
+import { agora, atualizarDivida, avancar, calcular, categoriaValida, conta, excluirRegistro, formatar, hoje, moedasDiferentes, orcamentosPiorados, registroDoPlanejado, somarMeses } from '../calculos.js'
 import { dados, mudar, novoId, useDados } from '../dados.js'
 
 const TIPOS = [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência']]
@@ -79,7 +79,7 @@ function ultimos(e, tipo) {
   return {
     contaId,
     contaDestinoId: tipo === 'transferencia' ? r?.contaDestinoId ?? e.contas.find(c => c.id !== contaId)?.id ?? '' : '',
-    categoria: tipo === 'transferencia' ? '' : r?.categoria ?? (tipo === 'receita' ? 'receita/salario' : 'comida/mercado'),
+    categoria: tipo === 'transferencia' ? '' : r?.categoria ?? (tipo === 'receita' ? categoriaValida(e, 'receita/salario', 'receita') : categoriaValida(e, 'comida/mercado')),
   }
 }
 
@@ -171,7 +171,12 @@ function Editor({ id, registro, copia }) {
   function salvarModelo(v, nome) {
     const modelo = { id: novoId(), nome: nome.trim(), valor: calcular(v.expressao) }
     DO_MODELO.forEach(c => { modelo[c] = v[c] })
-    avisar('Modelo salvo', mudar(d => { d.modelos.push(modelo) }))
+    // salvar com o mesmo nome atualiza o modelo
+    avisar('Modelo salvo', mudar(d => { d.modelos = [...d.modelos.filter(m => m.nome !== modelo.nome), modelo] }))
+    setFolha(null)
+  }
+  function renomearModelo(id, nome) {
+    avisar('Modelo salvo', mudar(d => { d.modelos.find(m => m.id === id).nome = nome.trim() }))
     setFolha(null)
   }
   const excluirModelo = m => avisar('Excluído.', mudar(d => { d.modelos = d.modelos.filter(x => x.id !== m.id) }))
@@ -211,9 +216,16 @@ function Editor({ id, registro, copia }) {
           {e.modelos.map(m => (
             <div className="linha" key={m.id}>
               <Item titulo={m.nome} valor={m.valor ? formatar(m.valor, conta(e, m.contaId)?.moeda) : ''} aoTocar={() => usarModelo(m, folha.modelos)} />
+              <button type="button" className="icone" aria-label={`Renomear modelo ${m.nome}`} onClick={() => setFolha({ renomear: m })}><Pencil aria-hidden /></button>
               <button type="button" className="icone" aria-label={`Excluir modelo ${m.nome}`} onClick={() => excluirModelo(m)}><Trash2 aria-hidden /></button>
             </div>
           ))}
+        </Folha>
+      )}
+      {folha?.renomear && (
+        <Folha titulo="Renomear modelo" fechar={() => setFolha(null)}>
+          <Formulario campos={[{ nome: 'nome', rotulo: 'Nome do modelo', tipo: 'texto', obrigatorio: true }]}
+            inicial={{ nome: folha.renomear.nome }} aoSalvar={x => renomearModelo(folha.renomear.id, x.nome)} />
         </Folha>
       )}
       {folha?.novoModelo && (

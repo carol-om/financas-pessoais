@@ -323,3 +323,28 @@ export function moverCartao(painel, id, passo) {
   if (de >= 0 && para >= 0 && para < lista.length) [lista[de], lista[para]] = [lista[para], lista[de]]
   return lista
 }
+
+// ---------- categorias ----------
+// ficam sempre: o app usa como reserva ou nos cartões de dívidas
+export const CATEGORIAS_FIXAS = ['outros', 'receita', 'moradia', 'veiculo', 'financeiras', ...DIVIDAS_RECORRENTES]
+export function categoriaValida(e, id, reserva = 'outros') {
+  const [g, s] = (id ?? '').split('/')
+  const grupo = e.categorias.find(x => x.id === g)
+  return grupo && (!s || grupo.subs.some(x => x.id === s)) ? id : reserva
+}
+// para onde vai o que usava a categoria excluída: a principal dela, ou "Outros"/"Receita"
+export const destinoCategoria = (e, id) => id.includes('/') ? id.split('/')[0]
+  : e.categorias.find(x => x.id === id)?.receita ? 'receita' : 'outros'
+const usa = (valor, id) => valor === id || !!valor?.startsWith(id + '/')
+export const usoDaCategoria = (e, id) => [...e.registros, ...e.planejados, ...e.modelos].filter(x => usa(x.categoria, id)).length +
+  e.orcamentos.filter(o => o.categorias.some(c => usa(c, id))).length
+export function excluirCategoria(e, id) {
+  if (CATEGORIAS_FIXAS.includes(id)) return
+  const destino = destinoCategoria(e, id), [g, s] = id.split('/')
+  for (const x of [...e.registros, ...e.planejados, ...e.modelos]) if (usa(x.categoria, id)) x.categoria = destino
+  for (const o of e.orcamentos) o.categorias = [...new Set(o.categorias.map(c => usa(c, id) ? destino : c))]
+  if (s) {
+    const grupo = e.categorias.find(x => x.id === g)
+    grupo.subs = grupo.subs.filter(x => x.id !== s)
+  } else e.categorias = e.categorias.filter(x => x.id !== g)
+}

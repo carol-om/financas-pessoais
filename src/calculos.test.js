@@ -185,3 +185,16 @@ test('sino e ordem dos cartões', () => {
   assert.deepEqual(c.moverCartao(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b'])
   assert.deepEqual(c.moverCartao(['a', 'b'], 'a', -1), ['a', 'b'])
 })
+test('excluir categoria não deixa nada sem categoria', () => {
+  const g = (id, subs = [], receita = false) => ({ id, receita, subs: subs.map(s => ({ id: s })) })
+  const x = { ...structuredClone(e), modelos: [], orcamentos: [{ categorias: ['comida/mercado', 'comida'] }], categorias: [g('comida', ['mercado']), g('outros'), g('receita', [], true)] }
+  assert.equal(c.usoDaCategoria(x, 'comida/mercado'), 2)
+  c.excluirCategoria(x, 'comida/mercado')
+  assert.equal(x.registros[1].categoria, 'comida')
+  assert.deepEqual([x.orcamentos[0].categorias, x.categorias[0].subs.length], [['comida'], 0])
+  c.excluirCategoria(x, 'comida')
+  c.excluirCategoria(x, 'outros')
+  assert.equal(x.registros[1].categoria, 'outros')
+  assert.deepEqual(x.categorias.map(i => i.id), ['outros', 'receita'])
+  assert.equal(c.categoriaValida(x, 'comida/mercado'), 'outros')
+})
