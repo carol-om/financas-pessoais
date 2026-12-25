@@ -21,7 +21,8 @@ export const formatar = (centavos, moeda = 'BRL') =>
 export const emBRL = (e, centavos, moeda) => Math.round(centavos * (moeda === 'BRL' ? 1 : e.cambio[moeda]))
 // Calculadora: '10+5,50×2' -> 2100 centavos. × e ÷ antes de + e -. Nunca usar eval.
 export function calcular(texto) {
-  const t = texto.replace(/,/g, '.').match(/\d+\.?\d*|[+\-×÷]/g) || []
+  // ponto seguido de 3 algarismos é separador de milhar: '1.234,56' = 1234,56
+  const t = texto.replace(/\.(?=\d{3}(?!\d))/g, '').replace(/,/g, '.').match(/\d+\.?\d*|[+\-×÷]/g) || []
   while (t.length && /^[+\-×÷]$/.test(t.at(-1))) t.pop()
   const termos = []
   let sinal = 1
@@ -123,3 +124,27 @@ export function previsaoSaldo(e, chave, ref = hoje()) {
 // ---------- dívidas ----------
 export const restanteDivida = (e, d) => d.valor -
   e.registros.filter(r => r.dividaId === d.id && r.dividaPapel === 'pagamento').reduce((s, r) => s + valorRegistro(e, r), 0)
+
+// ---------- exclusões e resumos ----------
+export const subtotal = (e, contas) => contas.reduce((s, c) => s + emBRL(e, saldoConta(e, c.id), c.moeda), 0)
+export const doRegistro = (r, contaId) => r.contaId === contaId || r.contaDestinoId === contaId
+export function excluirRegistro(e, id) {
+  e.registros = e.registros.filter(r => r.id !== id)
+  e.garantias = e.garantias.filter(g => g.registroId !== id)
+}
+export function excluirConta(e, id) {
+  // transferências apagadas não podem mudar o saldo das outras contas
+  const outras = e.contas.filter(c => c.id !== id).map(c => [c, saldoConta(e, c.id)])
+  e.registros.filter(r => doRegistro(r, id)).forEach(r => excluirRegistro(e, r.id))
+  outras.forEach(([c, antes]) => { c.saldoInicial += antes - saldoConta(e, c.id) })
+  e.contas = e.contas.filter(c => c.id !== id)
+  e.planejados = e.planejados.filter(p => !doRegistro(p, id))
+  e.modelos = e.modelos.filter(m => !doRegistro(m, id))
+  e.orcamentos.forEach(o => { if (o.contas.length > 1) o.contas = o.contas.filter(c => c !== id) })
+}
+// orçamentos que passaram a "tendendo" ou "excedido" e têm o aviso ligado
+export const orcamentosPiorados = (antes, depois, ref = hoje()) => depois.orcamentos.flatMap(o => {
+  const { status } = situacaoOrcamento(depois, o, 0, ref)
+  const avisar = status === 'excedido' ? o.avisarExcedido : status === 'tendendo' && o.avisarTendencia
+  return avisar && status !== situacaoOrcamento(antes, o, 0, ref).status ? [{ nome: o.nome, status }] : []
+})

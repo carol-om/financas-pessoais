@@ -81,3 +81,22 @@ test('previsão de saldo', () => {
   assert.equal(s.planejados, -2900)
   assert.equal(s.final, 175000 - 2900 - 5000 + 80000)
 })
+test('calculadora entende separador de milhar', () => {
+  assert.equal(c.calcular('1.234,56'), 123456)
+  assert.equal(c.calcular('1.234.567,89'), 123456789)
+  assert.equal(c.calcular('10.5'), 1050)
+})
+test('excluir conta não muda o saldo das outras', () => {
+  const x = { ...structuredClone(e), modelos: [], garantias: [{ registroId: 't' }], orcamentos: [] }
+  x.registros.push({ id: 't', tipo: 'transferencia', valor: 1000, contaId: 'a', contaDestinoId: 'b', data: REF })
+  const antes = c.saldoConta(x, 'b')
+  c.excluirConta(x, 'a')
+  assert.equal(c.saldoConta(x, 'b'), antes)
+  assert.equal(x.registros.length, 2)
+  assert.equal(x.planejados.length + x.garantias.length, 0)
+})
+test('aviso quando o orçamento piora', () => {
+  const depois = { ...e, orcamentos: [{ ...orc, nome: 'Mês', valor: 4000, avisarExcedido: true }] }
+  assert.deepEqual(c.orcamentosPiorados({ ...depois, registros: [] }, depois, REF), [{ nome: 'Mês', status: 'excedido' }])
+  assert.deepEqual(c.orcamentosPiorados(depois, depois, REF), [])
+})

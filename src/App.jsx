@@ -2,7 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { App as Aparelho } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck } from 'lucide-react'
-import { Tela } from './ui.jsx'
+import { Aviso, Tela, voltar } from './ui.jsx'
+import { useDados } from './dados.js'
 import Inicio from './telas/Inicio.jsx'
 import Estatisticas from './telas/Estatisticas.jsx'
 import Registro from './telas/Registro.jsx'
@@ -25,19 +26,23 @@ const MAIS = [
 ]
 
 function Mais() {
+  const { registros } = useDados()
+  const situacao = { registro: registros.length === 1 ? '1 registro' : `${registros.length} registros` }
   return (
     <Tela titulo="Mais">
       <div className="grade">
         {MAIS.map(([rota, nome, Icone]) => (
-          <a key={rota} className="atalho" href={`#/${rota}`}><Icone aria-hidden />{nome}</a>
+          <a key={rota} className="atalho" href={`#/${rota}`}><Icone aria-hidden />{nome}{situacao[rota] && <small>{situacao[rota]}</small>}</a>
         ))}
       </div>
     </Tela>
   )
 }
 
+const Novo = ({ id }) => <Registro id={id} novo />
+
 const TELAS = {
-  '': Inicio, estatisticas: Estatisticas, novo: Registro, contas: Contas, mais: Mais,
+  '': Inicio, estatisticas: Estatisticas, novo: Novo, contas: Contas, mais: Mais,
   registro: Registro, planejados: Planejados, orcamentos: Orcamentos, metas: Metas,
   dividas: Dividas, listas: Listas, garantias: Garantias,
 }
@@ -48,11 +53,19 @@ const useRota = () => useSyncExternalStore(ouvirRota, () => location.hash.replac
 export default function App() {
   const [nome, id] = useRota().split('/')
   const Atual = TELAS[nome] ?? Inicio
+  const formulario = nome === 'novo' || (nome === 'registro' && id) // sem a barra, sobra espaço para o teclado
+  useEffect(() => { scrollTo(0, 0) }, [nome, id])
+  useEffect(() => { document.body.classList.toggle('sem-barra', !!formulario) }, [formulario])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-    const ouvinte = Aparelho.addListener('backButton', () =>
-      location.hash.replace(/^#\/?/, '') ? history.back() : Aparelho.exitApp())
+    // fecha a folha aberta; depois volta uma tela; no Início, sai do app
+    const ouvinte = Aparelho.addListener('backButton', () => {
+      const folha = [...document.querySelectorAll('dialog[open]')].at(-1)
+      if (folha) folha.close()
+      else if (location.hash.replace(/^#\/?/, '')) voltar()
+      else Aparelho.exitApp()
+    })
     return () => { ouvinte.then(o => o.remove()) }
   }, [])
 
@@ -64,14 +77,15 @@ export default function App() {
 
   return (
     <>
-      <Atual id={id} />
-      <nav className="barra-inferior">
+      <Atual key={nome + '/' + id} id={id} />
+      <Aviso />
+      {!formulario && <nav className="barra-inferior">
         {aba('', 'Início', House)}
         {aba('estatisticas', 'Estatísticas', ChartPie)}
         <a href="#/novo" className="novo" aria-label="Novo registro"><Plus aria-hidden /></a>
         {aba('contas', 'Contas', Wallet)}
         {aba('mais', 'Mais', Ellipsis)}
-      </nav>
+      </nav>}
     </>
   )
 }
