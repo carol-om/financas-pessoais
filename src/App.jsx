@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { ChartPie, Ellipsis, House, Plus, Wallet, CalendarClock, List, PiggyBank, Target, HandCoins, ShoppingCart, ShieldCheck } from 'lucide-react'
 import { Aviso, Tela, voltar } from './ui.jsx'
 import { useDados } from './dados.js'
+import { vencidos } from './calculos.js'
 import Inicio from './telas/Inicio.jsx'
 import Estatisticas from './telas/Estatisticas.jsx'
 import Registro from './telas/Registro.jsx'
@@ -26,8 +27,10 @@ const MAIS = [
 ]
 
 function Mais() {
-  const { registros } = useDados()
-  const situacao = { registro: registros.length === 1 ? '1 registro' : `${registros.length} registros` }
+  const e = useDados()
+  const { registros } = e
+  const aPagar = vencidos(e).filter(p => p.tipo !== 'receita').length
+  const situacao = { registro: registros.length === 1 ? '1 registro' : `${registros.length} registros`, planejados: aPagar ? `${aPagar} para pagar` : 'Nada vencendo' }
   return (
     <Tela titulo="Mais">
       <div className="grade">

@@ -148,3 +148,26 @@ export const orcamentosPiorados = (antes, depois, ref = hoje()) => depois.orcame
   const avisar = status === 'excedido' ? o.avisarExcedido : status === 'tendendo' && o.avisarTendencia
   return avisar && status !== situacaoOrcamento(antes, o, 0, ref).status ? [{ nome: o.nome, status }] : []
 })
+
+// ---------- confirmar ou pular um pagamento planejado ----------
+export const moedasDiferentes = (e, v) => v.tipo === 'transferencia' && !!v.contaDestinoId &&
+  conta(e, v.contaId)?.moeda !== conta(e, v.contaDestinoId)?.moeda
+export function avancar(e, id) {
+  const p = e.planejados.find(x => x.id === id)
+  if (!p) return
+  const proxima = proximaData(p)
+  if (proxima) p.proxima = proxima
+  else e.planejados = e.planejados.filter(x => x !== p) // era de uma vez só
+}
+export const registroDoPlanejado = (p, data = hoje(), hora = agora()) => ({
+  tipo: p.tipo, valor: p.valor, contaId: p.contaId, contaDestinoId: p.contaDestinoId ?? '', categoria: p.categoria ?? '',
+  nota: p.nome, etiquetas: [...(p.etiquetas ?? [])], beneficiario: '', data, hora,
+  pagamento: 'debito', status: 'compensado', local: '', anexos: [], planejadoId: p.id,
+})
+export function confirmarPlanejado(e, id, registroId, data, hora) {
+  const p = e.planejados.find(x => x.id === id)
+  if (!p) return
+  e.registros.push({ id: registroId, ...registroDoPlanejado(p, data, hora) })
+  avancar(e, id)
+}
+export const vencidos = (e, ref = hoje()) => e.planejados.filter(p => p.proxima <= ref)

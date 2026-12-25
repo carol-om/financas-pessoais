@@ -83,7 +83,7 @@ export function Segmentos({ opcoes, valor, mudar }) {
   )
 }
 
-const semAcento = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const semAcento = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function SeletorCategoria({ receita, escolher, fechar }) {
   const [busca, setBusca] = useState('')
@@ -148,7 +148,7 @@ function CampoCategoria({ id, valor, mudar, receita }) {
 }
 
 function Campo({ campo, id, v, set }) {
-  const valor = v[campo.nome], mudar = x => set({ [campo.nome]: x })
+  const valor = v[campo.nome], mudar = x => set({ [campo.nome]: x, ...campo.aoMudar?.(x) })
   const comum = { id, value: valor ?? '', onChange: e => mudar(e.target.value) }
   switch (campo.tipo) {
     case 'valor': return <CampoValor id={id} valor={valor} mudar={mudar} negativo={campo.negativo} />

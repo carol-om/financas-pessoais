@@ -100,3 +100,15 @@ test('aviso quando o orçamento piora', () => {
   assert.deepEqual(c.orcamentosPiorados({ ...depois, registros: [] }, depois, REF), [{ nome: 'Mês', status: 'excedido' }])
   assert.deepEqual(c.orcamentosPiorados(depois, depois, REF), [])
 })
+test('confirmar cria o registro e avança a data; dia 31 em fevereiro', () => {
+  const x = structuredClone(e)
+  x.planejados = [{ id: 'm', nome: 'Aluguel', tipo: 'despesa', valor: 100, contaId: 'a', categoria: 'moradia/aluguel', proxima: '2027-01-31', intervalo: 1, unidade: 'mes', diaBase: 31 }]
+  c.confirmarPlanejado(x, 'm', 'r1', '2027-01-31', '10:00')
+  assert.equal(x.planejados[0].proxima, '2027-02-28')
+  assert.deepEqual([x.registros.at(-1).planejadoId, x.registros.at(-1).nota, x.registros.at(-1).data], ['m', 'Aluguel', '2027-01-31'])
+  c.avancar(x, 'm')
+  assert.equal(x.planejados[0].proxima, '2027-03-31')
+  x.planejados[0].unidade = null
+  c.confirmarPlanejado(x, 'm', 'r2', '2027-03-31', '10:00')
+  assert.equal(x.planejados.length, 0)
+})

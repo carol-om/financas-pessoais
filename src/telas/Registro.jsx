@@ -3,7 +3,7 @@ import { Camera, Delete, Image, LayoutTemplate, Trash2 } from 'lucide-react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Confirmar, Folha, Formulario, Item, ListaRegistros, Segmentos, Tela, Vazio, avisar, ir, textoValor, voltar } from '../ui.jsx'
 import { GARANTIAS, PAGAMENTOS, categoria } from '../constantes.js'
-import { agora, calcular, conta, excluirRegistro, formatar, hoje, orcamentosPiorados, somarMeses } from '../calculos.js'
+import { agora, avancar, calcular, conta, excluirRegistro, formatar, hoje, moedasDiferentes, orcamentosPiorados, registroDoPlanejado, somarMeses } from '../calculos.js'
 import { dados, mudar, novoId, useDados } from '../dados.js'
 
 const TIPOS = [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência']]
@@ -89,6 +89,7 @@ function valoresIniciais(e, registro, copia) {
     status: 'compensado', local: '', anexos: [], garantia: '', validade: '', ...ultimos(e, 'despesa'),
   }
   if (!registro) return { ...base, expressao: '' }
+  if (registro.proxima) return { ...base, ...registroDoPlanejado(registro), expressao: textoValor(registro.valor), valorDestino: 0 }
   const g = !copia && e.garantias.find(x => x.registroId === registro.id)
   const meses = g && GARANTIAS.find(([m]) => Number(m) && somarMeses(registro.data, Number(m)) === g.validade)?.[0]
   return {
@@ -97,8 +98,6 @@ function valoresIniciais(e, registro, copia) {
     ...(copia && { data: hoje(), hora: agora(), anexos: [], planejadoId: undefined, dividaId: undefined, dividaPapel: undefined }),
   }
 }
-
-const moedasDiferentes = (e, v) => v.tipo === 'transferencia' && v.contaDestinoId && conta(e, v.contaId)?.moeda !== conta(e, v.contaDestinoId)?.moeda
 
 function salvarRegistro(id, { expressao, garantia, validade, ...v }) {
   const antes = dados()
@@ -110,6 +109,7 @@ function salvarRegistro(id, { expressao, garantia, validade, ...v }) {
     const i = d.registros.findIndex(r => r.id === id)
     if (i < 0) d.registros.push(registro)
     else d.registros[i] = registro
+    if (!id && registro.planejadoId) avancar(d, registro.planejadoId)
 
     const antiga = d.garantias.find(g => g.registroId === registro.id)
     d.garantias = d.garantias.filter(g => g !== antiga)
@@ -216,10 +216,10 @@ function Editor({ id, registro, copia }) {
   )
 }
 
-// rota "novo" (ou "novo/<id>" para duplicar) e "registro" (lista) ou "registro/<id>" (editar)
+// rota "novo" (ou "novo/<id>" para duplicar ou confirmar um planejado) e "registro" (lista) ou "registro/<id>" (editar)
 export default function Registro({ id, novo }) {
   const e = useDados()
-  const [registro] = useState(() => e.registros.find(r => r.id === id))
+  const [registro] = useState(() => e.registros.find(r => r.id === id) ?? (novo && e.planejados.find(p => p.id === id)))
   if (!novo && !registro) return <Tela titulo="Registros" comVoltar><ListaRegistros /></Tela>
   if (!e.contas.length) {
     return <Tela titulo="Novo registro" comVoltar><Vazio frase="Primeiro crie uma conta." botao="Criar conta" aoTocar={() => ir('contas')} /></Tela>
