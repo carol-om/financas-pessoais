@@ -14,7 +14,7 @@
 
 ## Sobre
 
-O **Finanças** foi criado para registrar gastos em poucos toques e responder, com números confiáveis, para onde o dinheiro está indo. Os dados ficam somente no aparelho: não há login, servidor nem envio de informações.
+O **Finanças** foi criado para registrar gastos em poucos toques e responder, com números confiáveis, para onde o dinheiro está indo. Os dados ficam no aparelho: não há login, servidor nem envio de informações.
 
 ## Funcionalidades
 
@@ -45,8 +45,8 @@ Para atualizar, instale a nova versão **por cima** da atual. Desinstalar o app 
 ## Privacidade
 
 - Funciona totalmente sem internet.
-- Não coleta nem compartilha dados. Um relatório só sai do aparelho se você tocar em compartilhar.
-- O app não tem cópia de segurança própria na nuvem.
+- O app não coleta dados. Informações só saem por ele quando você toca em compartilhar.
+- Não há cópia de segurança própria. O backup automático do Android, se ativado no celular, pode incluir os dados do app.
 
 ## Tecnologias
 
